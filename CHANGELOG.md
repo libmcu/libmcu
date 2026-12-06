@@ -1,5 +1,6 @@
 # Changelog
 ## Unreleased
+- ble: fix ESP-IDF characteristics asking for authenticated or authorized writes, which required it on reads only
 - adc: add optional per-channel input ranges and calibrated millivolt conversion on ESP-IDF
 
 ## v0.3.0 - March 30, 2026
