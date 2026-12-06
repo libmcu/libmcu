@@ -133,6 +133,18 @@ TEST(cli, cli_ShouldIgnoreArgs_WhenMoreThanMaxArgsGiven) {
 	then("$ args 1 2 3 4\n1: args\n2: 1\n3: 2\n4: 3\n");
 }
 
+TEST(cli, ShouldKeepArgsWithinArgv_WhenMoreArgsThanArgvGiven) {
+	given("args 1 2 3 4 5 6 7 8 9\nexit\n");
+	cli_run(&cli, NULL);
+	then("$ args 1 2 3 4 5 6 7 8 9\n1: args\n2: 1\n3: 2\n4: 3\n5: 4\n6: 5\n7: 6\n8: 7\n$ ");
+}
+
+TEST(cli, ShouldKeepLastArgWhole_WhenArgvIsFull) {
+	given("args 1 2 3 4 5 6 7  \nexit\n");
+	cli_run(&cli, NULL);
+	then("$ args 1 2 3 4 5 6 7  \n1: args\n2: 1\n3: 2\n4: 3\n5: 4\n6: 5\n7: 6\n8: 7\n$ ");
+}
+
 TEST(cli, cli_ShouldReturnError_WhenErrorGiven) {
 	given("error\nexit\n");
 	cli_run(&cli, NULL);
@@ -148,7 +160,7 @@ TEST(cli, cli_ShouldReturnDesc_WhenCommandUsageInvalid) {
 TEST(cli, cli_ShouldIgnoreInput_WhenDefaultMaxLen62Reached) {
 	given("1234567890123456789012345678901234567890123456789012345678901234567890\nexit\n");
 	cli_run(&cli, NULL);
-	then("$ 12345678901234567890123456789012345678901234567890123456789012\n");
+	then("$ 1234567890123456789012345678901234567890123456789012345678901\n");
 }
 
 TEST(cli, ShouldNotSplitArguments_WhenQuotedWordGiven) {

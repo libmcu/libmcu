@@ -222,7 +222,8 @@ static char *readline(struct cli *cli)
 		process_escape(cli, buf, pos);
 		break;
 	default:
-		if (*pos >= CLI_CMD_MAXLEN) {
+		/* the last byte is for the terminating NUL */
+		if (*pos >= CLI_CMD_MAXLEN - 1) {
 			break;
 		}
 
@@ -287,8 +288,11 @@ static int parse_command(char *str, char const *argv[], size_t maxargs)
 
 		i += count_leading_spaces(&str[i+1]);
 
-		if ((uintptr_t)argv[argc] != (uintptr_t)(str + i) &&
-				(size_t)argc < maxargs) {
+		if ((uintptr_t)argv[argc] != (uintptr_t)(str + i)) {
+			/* the arguments beyond argv are ignored */
+			if ((size_t)argc + 1 >= maxargs) {
+				break;
+			}
 			argc += 1;
 		}
 
