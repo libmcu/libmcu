@@ -18,6 +18,8 @@
 #include "services/gatt/ble_svc_gatt.h"
 #include "host/util/util.h"
 
+#include "ble_gatt_flags.h"
+
 #include "libmcu/compiler.h"
 #include "libmcu/assert.h"
 
@@ -538,36 +540,7 @@ static const uint16_t *gatt_add_characteristic(struct ble_gatt_service *svc,
 	p->arg = svc;
 	p->val_handle = &svc->characteristics.handlers[i].handle;
 
-	if (chr->op & BLE_GATT_OP_READ) {
-		p->flags |= BLE_GATT_CHR_F_READ;
-	}
-	if (chr->op & BLE_GATT_OP_WRITE) {
-		p->flags |= BLE_GATT_CHR_F_WRITE;
-	}
-	if (chr->op & BLE_GATT_OP_NOTIFY) {
-		p->flags |= BLE_GATT_CHR_F_NOTIFY;
-	}
-	if (chr->op & BLE_GATT_OP_INDICATE) {
-		p->flags |= BLE_GATT_CHR_F_INDICATE;
-	}
-	if (chr->op & BLE_GATT_OP_ENC_READ) {
-		p->flags |= BLE_GATT_CHR_F_READ_ENC;
-	}
-	if (chr->op & BLE_GATT_OP_AUTH_READ) {
-		p->flags |= BLE_GATT_CHR_F_READ_AUTHEN;
-	}
-	if (chr->op & BLE_GATT_OP_AUTHORIZE_READ) {
-		p->flags |= BLE_GATT_CHR_F_READ_AUTHOR;
-	}
-	if (chr->op & BLE_GATT_OP_ENC_WRITE) {
-		p->flags |= BLE_GATT_CHR_F_WRITE_ENC;
-	}
-	if (chr->op & BLE_GATT_OP_AUTH_WRITE) {
-		p->flags |= BLE_GATT_CHR_F_READ_AUTHEN;
-	}
-	if (chr->op & BLE_GATT_OP_AUTHORIZE_WRITE) {
-		p->flags |= BLE_GATT_CHR_F_READ_AUTHOR;
-	}
+	p->flags = lm_ble_gatt_flags(chr->op);
 
 	return p->val_handle;
 }
