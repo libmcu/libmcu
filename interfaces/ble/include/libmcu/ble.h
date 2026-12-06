@@ -156,6 +156,9 @@ struct ble_param {
 	bool enable_bonding;
 	ble_pairing_callback_t pairing_callback;
 	enum ble_paring_method pairing_method;
+	/* Asked when a bonded peer pairs again, before its bond is deleted.
+	 * NULL allows it. A pairing weaker than the bond is never allowed. */
+	bool (*repeat_pairing_allowed)(void);
 };
 
 struct ble_conn_param {
