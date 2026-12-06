@@ -216,17 +216,29 @@ static int on_gap_event(struct ble_gap_event *event, void *arg)
 		/* Refer to https://mynewt.apache.org/latest/network/ble_hs/ble_hs_return_codes.html for status code. */
 		if (event->enc_change.status != 0) { /* encryption failure */
 			/* Refer to BT 4.2, Vol2 , Part E , section 7.1.6 for error code */
-			ble_gap_terminate(event->connect.conn_handle, 0x05);
+			ble_gap_terminate(event->enc_change.conn_handle, 0x05);
 		}
 		break;
 	case BLE_GAP_EVENT_REPEAT_PAIRING:
 		evt = BLE_GAP_EVT_ALREADY_BONDED;
 		handle = event->repeat_pairing.conn_handle;
-		/* The peer lost its bond. Delete the stale one and let it
-		 * pair again. Returning 0 would ignore the pairing request. */
-		rc = delete_peer_bond(handle)?
-			BLE_GAP_REPEAT_PAIRING_IGNORE :
-			BLE_GAP_REPEAT_PAIRING_RETRY;
+		/* The peer lost its bond, or another device claims its
+		 * address. Delete the bond and let it pair again only where
+		 * the app allows it and the new pairing is as strong: a
+		 * Just Works pairing must not take the place of an
+		 * authenticated bond. Ignoring keeps the bond as it is. */
+		if ((event->repeat_pairing.cur_authenticated &&
+				!event->repeat_pairing.new_authenticated) ||
+				(event->repeat_pairing.cur_sc &&
+				 !event->repeat_pairing.new_sc) ||
+				(iface->param.repeat_pairing_allowed &&
+				 !(*iface->param.repeat_pairing_allowed)())) {
+			rc = BLE_GAP_REPEAT_PAIRING_IGNORE;
+		} else {
+			rc = delete_peer_bond(handle)?
+				BLE_GAP_REPEAT_PAIRING_IGNORE :
+				BLE_GAP_REPEAT_PAIRING_RETRY;
+		}
 		break;
 	case BLE_GAP_EVENT_PASSKEY_ACTION:
 		evt = BLE_GAP_EVT_PASSKEY;
