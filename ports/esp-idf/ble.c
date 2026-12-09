@@ -215,6 +215,17 @@ static int on_gap_event(struct ble_gap_event *event, void *arg)
 		handle = event->enc_change.conn_handle;
 		/* Refer to https://mynewt.apache.org/latest/network/ble_hs/ble_hs_return_codes.html for status code. */
 		if (event->enc_change.status != 0) { /* encryption failure */
+			struct ble_gap_conn_desc desc;
+			/* A procedure left over on a link encrypted already,
+			 * such as a security request a bonded peer answered
+			 * by encrypting on its own, times out after 30 s: the
+			 * link stays as secure as it was. Not told either */
+			if (event->enc_change.status == BLE_HS_ETIMEOUT &&
+					ble_gap_conn_find(handle, &desc) == 0 &&
+					desc.sec_state.encrypted) {
+				evt = BLE_GAP_EVT_UNKNOWN;
+				break;
+			}
 			/* Refer to BT 4.2, Vol2 , Part E , section 7.1.6 for error code */
 			ble_gap_terminate(event->enc_change.conn_handle, 0x05);
 		}
