@@ -624,10 +624,14 @@ static int update_conn_param(struct ble *self,
 	);
 }
 
-static void initialize(struct ble *iface, const char *device_name)
+static int initialize(struct ble *iface, const char *device_name)
 {
-	/* ESP_ERROR_CHECK(esp_nimble_hci_and_controller_init()); */
-	nimble_port_init();
+	/* the controller may fail to start, e.g. short of memory: the host
+	 * set up over it would crash on its first use */
+	const esp_err_t err = nimble_port_init();
+	if (err != ESP_OK) {
+		return err == ESP_ERR_NO_MEM? -ENOMEM : -EIO;
+	}
 
 	ble_hs_cfg.reset_cb = on_reset;
 	ble_hs_cfg.sync_cb = on_sync;
@@ -680,6 +684,8 @@ static void initialize(struct ble *iface, const char *device_name)
 
 	extern void ble_store_config_init(void);
 	ble_store_config_init();
+
+	return 0;
 }
 
 static int enable_device(struct ble *self, const struct ble_param *param,
@@ -690,7 +696,10 @@ static int enable_device(struct ble *self, const struct ble_param *param,
 			memcpy(&self->param, param, sizeof(*param));
 		}
 
-		initialize(self, device_name);
+		const int err = initialize(self, device_name);
+		if (err) {
+			return err;
+		}
 		onair = self;
 	}
 
