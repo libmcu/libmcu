@@ -10,6 +10,8 @@
 #include <string.h>
 
 #include "esp_nimble_hci.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "nimble/nimble_port.h"
 #include "nimble/nimble_port_freertos.h"
 #include "host/ble_hs.h"
@@ -62,6 +64,7 @@ struct ble {
 	uint16_t connection_handle;
 	uint16_t mtu;
 	volatile bool ready;
+	bool host_started;
 };
 
 struct gatt_characteristic_handler {
@@ -85,6 +88,10 @@ struct ble_gatt_service {
 		struct gatt_characteristic_handler *handlers;
 	} characteristics;
 };
+
+#if !defined(BLE_HOST_READY_TIMEOUT_MS)
+#define BLE_HOST_READY_TIMEOUT_MS	2000U
+#endif
 
 static struct ble *onair;
 static int adv_start(struct ble *self);
@@ -339,7 +346,11 @@ static void on_sync(void)
 	assert(onair);
 
 	int rc = ble_hs_util_ensure_addr(1);
-	assert(rc == 0);
+	if (rc != 0) {
+		/* not ready: advertising is told to try again */
+		BLE_LOG_ERROR("no address: %d", rc);
+		return;
+	}
 
 #if 0
 	if (onair->param.addr_type == BLE_ADDR_PRIVATE_RPA ||
@@ -410,10 +421,20 @@ static int adv_start(struct ble *self)
 {
 	if (!self->ready) {
 		/* This should be called once all GATT services registered. */
-		nimble_port_freertos_init(ble_spp_server_host_task);
-
-		while (!self->ready) { /* FIXME: remove blocking loop */
-			/* waiting to be ready */
+		if (!self->host_started) {
+			nimble_port_freertos_init(ble_spp_server_host_task);
+			self->host_started = true;
+		}
+		/* The host syncs with the controller in its own task. A
+		 * controller that never answers would hold the caller for
+		 * ever: it is told to try again instead. */
+		const TickType_t t0 = xTaskGetTickCount();
+		while (!self->ready) {
+			if (xTaskGetTickCount() - t0 >=
+					pdMS_TO_TICKS(BLE_HOST_READY_TIMEOUT_MS)) {
+				return -EAGAIN;
+			}
+			vTaskDelay(1);
 		}
 	}
 
@@ -720,6 +741,8 @@ static int disable_device(struct ble *self)
 
 	rc |= nimble_port_stop();
 	nimble_port_deinit();
+	self->host_started = false;
+	self->ready = false;
 	/* rc |= esp_nimble_hci_and_controller_deinit(); */
 	onair = NULL;
 
