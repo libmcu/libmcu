@@ -10,6 +10,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "esp_timer.h"
+#include "esp_err.h"
 
 #if !defined(ACTOR_TIMER_INTERVAL_MS)
 #define ACTOR_TIMER_INTERVAL_MS		50UL
@@ -39,9 +40,11 @@ void actor_timer_boot(void)
 		.callback = on_timeout,
 	};
 	esp_timer_handle_t actor_timer;
-	esp_timer_create(&timer_args, &actor_timer);
-	esp_timer_start_periodic(actor_timer,
-			  ACTOR_TIMER_INTERVAL_MS * 1000/*usec*/);
+	/* no deferred message is ever sent without it: stop here, as the
+	 * FreeRTOS port asserts, rather than start a handle never made */
+	ESP_ERROR_CHECK(esp_timer_create(&timer_args, &actor_timer));
+	ESP_ERROR_CHECK(esp_timer_start_periodic(actor_timer,
+			  ACTOR_TIMER_INTERVAL_MS * 1000/*usec*/));
 }
 
 void actor_lock(void)
