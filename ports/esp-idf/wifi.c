@@ -56,6 +56,7 @@ struct wifi {
 
 	enum esp32_state state;
 	esp_netif_t *iface;
+	bool driver_initialized;
 };
 
 static void raise_event_with_data(struct wifi *self,
@@ -196,34 +197,37 @@ static void on_ip_events(void *arg, esp_event_base_t event_base,
 
 static bool initialize_wifi_event(struct wifi *self)
 {
-	esp_err_t res = esp_event_handler_instance_register(WIFI_EVENT,
-			ESP_EVENT_ANY_ID,
-			&on_wifi_events,
-			self,
-			&self->wifi_events);
-	res |= esp_event_handler_instance_register(IP_EVENT,
-			ESP_EVENT_ANY_ID,
-			&on_ip_events,
-			self,
-			&self->ip_acquisition_events);
+	if (esp_event_handler_instance_register(WIFI_EVENT, ESP_EVENT_ANY_ID,
+			&on_wifi_events, self, &self->wifi_events) != ESP_OK) {
+		self->wifi_events = NULL;
+		return false;
+	}
+	if (esp_event_handler_instance_register(IP_EVENT, ESP_EVENT_ANY_ID,
+			&on_ip_events, self,
+			&self->ip_acquisition_events) != ESP_OK) {
+		self->ip_acquisition_events = NULL;
+		return false;
+	}
 
-	return !res;
+	return true;
 }
 
 static bool initialize_wifi_iface(struct wifi *self)
 {
 	wifi_init_config_t config = WIFI_INIT_CONFIG_DEFAULT();
-	esp_err_t res = esp_netif_init();
 
+	if (esp_netif_init() != ESP_OK) {
+		return false;
+	}
 	if ((self->iface = esp_netif_create_default_wifi_sta()) == NULL) {
 		return false;
 	}
+	if (esp_wifi_init(&config) != ESP_OK) {
+		return false;
+	}
+	self->driver_initialized = true;
 
-	res |= esp_wifi_init(&config);
-	res |= esp_wifi_set_mode(WIFI_MODE_STA);
-
-	(void)self;
-	return !res;
+	return esp_wifi_set_mode(WIFI_MODE_STA) == ESP_OK;
 }
 
 static int initialize_wifi(struct wifi *self)
@@ -238,12 +242,32 @@ static int initialize_wifi(struct wifi *self)
 	return 0;
 }
 
+/* Undoes what was done of the initialization, a part of it as well, for
+ * wifi_create() to be tried again. LwIP stays: it cannot be deinitialized,
+ * and esp_netif_init() takes it as it is. */
 static int deinitialize_wifi(struct wifi *self)
 {
-	(void)self;
-	int rc = esp_wifi_deinit();
-	rc |= esp_netif_deinit();
-	esp_netif_destroy_default_wifi(self->iface);
+	esp_err_t rc = ESP_OK;
+
+	if (self->driver_initialized) {
+		rc = esp_wifi_deinit();
+		self->driver_initialized = rc != ESP_OK;
+	}
+	if (self->iface) {
+		esp_netif_destroy_default_wifi(self->iface);
+		self->iface = NULL;
+	}
+	if (self->ip_acquisition_events) {
+		rc |= esp_event_handler_instance_unregister(IP_EVENT,
+				ESP_EVENT_ANY_ID, self->ip_acquisition_events);
+		self->ip_acquisition_events = NULL;
+	}
+	if (self->wifi_events) {
+		rc |= esp_event_handler_instance_unregister(WIFI_EVENT,
+				ESP_EVENT_ANY_ID, self->wifi_events);
+		self->wifi_events = NULL;
+	}
+
 	return rc == ESP_OK ? 0 : -EBUSY;
 }
 
