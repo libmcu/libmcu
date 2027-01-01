@@ -20,7 +20,7 @@ script [tools/scripts/translate_log.py](../../tools/scripts/translate_log.py).
 * `LOGGING_MAX_BACKENDS` : The default is 1
 
 ### Custom TAG instead of `__FILE__`
-Please refer to [test case](https://github.com/onkwon/libmcu/blob/master/tests/src/logging/logging_test.cpp#L10) and [makefile](https://github.com/onkwon/libmcu/blob/master/tests/runners/logging/logging.mk#L15).
+Please refer to [test case](https://github.com/libmcu/libmcu/blob/master/tests/src/logging/logging_test.cpp#L10) and [makefile](https://github.com/libmcu/libmcu/blob/master/tests/runners/logging/logging.mk#L15).
 
 ### Syncronization
 

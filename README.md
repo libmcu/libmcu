@@ -1,5 +1,5 @@
 # libmcu
-![Build Status](https://github.com/onkwon/libmcu/workflows/build/badge.svg)
+![Build Status](https://github.com/libmcu/libmcu/workflows/build/badge.svg)
 [![Security Rating](https://sonarcloud.io/api/project_badges/measure?project=libmcu_libmcu&metric=security_rating)](https://sonarcloud.io/dashboard?id=libmcu_libmcu)
 [![codecov](https://codecov.io/gh/onkwon/libmcu/branch/master/graph/badge.svg?token=KBLNIEKUF4)](https://codecov.io/gh/onkwon/libmcu)
 

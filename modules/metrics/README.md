@@ -4,7 +4,7 @@
 
 1. Define your metrics with the `METRICS_DEFINE` macro in a file. e.g. [metrics.def](metrics.def)
 2. Let the compiler know where your file is located using `METRICS_USER_DEFINES`
-   macro[^1]. e.g. [`-DMETRICS_USER_DEFINES=\"src/my_metrics.def\"`](https://github.com/onkwon/libmcu/blob/master/project/runner.mk#L10)
+   macro[^1]. e.g. [`-DMETRICS_USER_DEFINES=\"src/my_metrics.def\"`](https://github.com/libmcu/libmcu/blob/master/project/runner.mk#L10)
 3. Call `metrics_init()` once at startup
 4. Update metric values with the set APIs throughout your code
 5. Periodically call `metrics_collect()` to encode and transmit the current snapshot, then `metrics_reset()` to clear for the next interval. Use `metrics_collect_reset()` when collect and reset must be atomic.
