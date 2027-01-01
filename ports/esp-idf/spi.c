@@ -35,36 +35,15 @@ struct lm_spi {
 	struct lm_spi_pin pin;
 
 	spi_host_device_t host;
+	bool initialized;
 
 	struct lm_spi_device device[SPI_MAX_DEVICES];
 };
 
-static bool is_bus_initialized(const struct lm_spi *self)
-{
-	for (int i = 0; i < SPI_MAX_DEVICES; i++) {
-		if (self->device[i].handle) {
-			return true;
-		}
-	}
-
-	return false;
-}
-
-static bool is_already_assigned_pin(const struct lm_spi *self, int pin_cs)
-{
-	for (int i = 0; i < SPI_MAX_DEVICES; i++) {
-		if (self->device[i].pin_cs == pin_cs) {
-			return true;
-		}
-	}
-
-	return false;
-}
-
 static struct lm_spi_device *alloc_device(struct lm_spi *self)
 {
 	for (int i = 0; i < SPI_MAX_DEVICES; i++) {
-		if (self->device[i].handle == NULL) {
+		if (self->device[i].spi == NULL) {
 			return &self->device[i];
 		}
 	}
@@ -79,7 +58,7 @@ static void free_device(struct lm_spi_device *device)
 	device->handle = NULL;
 }
 
-static int count_assigned_devices(struct lm_spi *self)
+static int count_assigned_devices(const struct lm_spi *self)
 {
 	int count = 0;
 
@@ -120,7 +99,13 @@ static int convert_freq_to_clock_div(uint32_t freq_hz)
 static int disable_spi_device(struct lm_spi_device *dev,
 		bool free_after_disable)
 {
+	struct lm_spi *spi = dev->spi;
+
 	if (!dev->enabled || !dev->handle) {
+		if (free_after_disable) {
+			free_device(dev);
+			return 0;
+		}
 		return -EALREADY;
 	}
 
@@ -131,13 +116,17 @@ static int disable_spi_device(struct lm_spi_device *dev,
 	}
 
 	dev->enabled = false;
+	dev->handle = NULL;
 
 	if (free_after_disable) {
 		free_device(dev);
 	}
 
-	if (count_assigned_devices(dev->spi) == 0) {
-		return err | spi_bus_free(dev->spi->host);
+	/* It fails if there is a device registered not through this driver. The
+	 * bus is to be kept then. */
+	if (count_assigned_devices(spi) == 0 &&
+			spi_bus_free(spi->host) == ESP_OK) {
+		spi->initialized = false;
 	}
 
 	return 0;
@@ -212,7 +201,7 @@ int lm_spi_read(struct lm_spi_device *dev, void *buf, size_t rx_len)
 
 int lm_spi_enable(struct lm_spi_device *dev)
 {
-	if (!is_bus_initialized(dev->spi)) {
+	if (!dev->spi->initialized) {
 		spi_bus_config_t buscfg = {
 			.miso_io_num = dev->spi->pin.miso,
 			.mosi_io_num = dev->spi->pin.mosi,
@@ -226,6 +215,7 @@ int lm_spi_enable(struct lm_spi_device *dev)
 		if (err != ESP_OK) {
 			return err;
 		}
+		dev->spi->initialized = true;
 	}
 
 	spi_device_interface_config_t devcfg = {
@@ -295,6 +285,8 @@ struct lm_spi *lm_spi_create(uint8_t channel, const struct lm_spi_pin *pin)
 #else
 		spi[channel].host = SPI3_HOST;
 #endif
+		break;
+	default:
 		break;
 	}
 
