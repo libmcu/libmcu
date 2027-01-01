@@ -119,11 +119,12 @@ const void *ringbuf_peek_pointer(const struct ringbuf *handle,
 bool ringbuf_consume(struct ringbuf *handle, const size_t consume_size);
 
 /**
- * @brief Reads data from the ring buffer.
+ * @brief Reads data from the ring buffer and consumes it.
  *
  * This function reads data from the ring buffer starting from a specified
- * offset and copies it into the provided buffer. The read pointer is not
- * advanced by this operation.
+ * offset and copies it into the provided buffer. The read pointer is advanced
+ * by the offset plus the number of bytes read, so the data skipped by the
+ * offset is discarded as well. Nothing is consumed if no data is read.
  *
  * @param[in] handle Pointer to the ring buffer handle.
  * @param[in] offset The offset from the current read pointer to start reading.
@@ -131,6 +132,9 @@ bool ringbuf_consume(struct ringbuf *handle, const size_t consume_size);
  * @param[in] bufsize The size of the buffer, in bytes.
  *
  * @return The number of bytes actually read from the ring buffer.
+ *
+ * @note Do not call @ref ringbuf_consume for the data read by this function.
+ *       Use @ref ringbuf_peek to read without consuming.
  */
 size_t ringbuf_read(struct ringbuf *handle,
 		const size_t offset, void *buf, const size_t bufsize);
