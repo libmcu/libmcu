@@ -56,8 +56,13 @@ extern "C" {
 #else
 #define static_assert_paste(a, b)	a ## b
 #define static_assert_expand(a,b)	static_assert_paste(a, b)
+#if defined(__COUNTER__) /* the same line of another file may have one, too */
+#define static_assert(expr, msg)	\
+	enum { static_assert_expand(ASSERT_count_,__COUNTER__) = 1 / (expr) }
+#else
 #define static_assert(expr, msg)	\
 	enum { static_assert_expand(ASSERT_line_,__LINE__) = 1 / (expr) }
+#endif
 #endif
 #endif
 
